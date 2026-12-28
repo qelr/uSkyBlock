@@ -3,6 +3,7 @@ package us.talabrek.ultimateskyblock.command.admin;
 import dk.lockfuglsang.minecraft.po.I18nUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.block.Biome;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +20,7 @@ import us.talabrek.ultimateskyblock.player.PlayerInfo;
 import us.talabrek.ultimateskyblock.uSkyBlock;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -90,6 +92,27 @@ public class AbstractIslandInfoCommandTest {
 
         verify(islandInfo).setIgnore(true);
         assertEquals(List.of("ignore was set to 'true'."), sent);
+    }
+
+    @Test
+    public void setbiomeSetsTheBiomeOfTheIslandOfThePlayer() {
+        // A proxy rather than a mock: initializing Biome needs a running server's registry.
+        Biome biome = (Biome) Proxy.newProxyInstance(Biome.class.getClassLoader(), new Class<?>[]{Biome.class},
+            (proxy, method, args) -> switch (method.getName()) {
+                case "name" -> "PLAINS";
+                case "equals" -> proxy == args[0];
+                default -> null;
+            });
+        Location islandLocation = mock(Location.class);
+        when(plugin.getBiome("plains")).thenReturn(biome);
+        when(playerInfo.getHasIsland()).thenReturn(true);
+        when(playerInfo.getIslandLocation()).thenReturn(islandLocation);
+
+        adminIslandCommand().execute(sender, "island", new HashMap<>(), "setbiome", "Owner", "plains");
+
+        verify(plugin).setBiome(islandLocation, biome);
+        verify(islandInfo).setBiome(biome);
+        assertEquals("Changed Owner's biome to PLAINS.", sent.get(0));
     }
 
     @Test
